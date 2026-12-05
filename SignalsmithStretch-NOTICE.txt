@@ -1,0 +1,5 @@
+SignalsmithStretch.js is the web release of "Signalsmith Stretch" by Geraint Luff (Signalsmith Audio).
+It is the npm package "signalsmith-stretch", version 1.3.2, released under the MIT license
+(see the "license" field in its package.json, and https://signalsmith-audio.co.uk/code/stretch/).
+Arsis Studio uses it only for the pitch control in the preview. The file is unchanged.
+Keep this note with the file.

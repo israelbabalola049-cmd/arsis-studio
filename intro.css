@@ -1,0 +1,105 @@
+/* ================= launch intro: ARSIS STUDIO over a dark picture, the R flips to face left, then everything fades away as a reveal =================
+   Timeline (starts when intro-start.js says the picture is ready, so the picture is there from the very first moment):
+     0.0 s   picture and words are there
+     0.6 s   the R flips (0.7 s)
+     2.0 s   the picture fades down
+     2.05 s  the words fade up
+     2.2 s   the dark base fades and the app shows through, gone at 2.8 s                                                     */
+#launchIntro {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 900px;
+}
+#launchIntro[hidden] { display: none; }
+
+/* layer 1: the dark base (always there, so the app never shows before the intro starts) */
+.li-back {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #15151a 0%, #08080a 70%);
+  will-change: opacity;
+}
+
+/* layer 2: the picture, under a very dark filter and a vignette. Scaled up a little from the bottom,
+   so the eyes sit above the words instead of behind them. */
+.li-img {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 50% 100%;
+  transform: scale(1.2);
+  will-change: opacity, transform;
+}
+.li-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.li-img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(8, 8, 10, 0) 25%, rgba(8, 8, 10, 0.92) 100%),
+    linear-gradient(rgba(8, 8, 10, 0.84), rgba(8, 8, 10, 0.84));
+}
+
+/* layer 3: the words */
+.li-word {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.32em;
+  font-family: 'Outfit', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(34px, 7vw, 88px);
+  letter-spacing: 0.16em;
+  color: #f1f1f4;
+  white-space: nowrap;
+  will-change: opacity, transform;
+}
+.li-arsis { position: relative; font-weight: 700; }
+.li-studio { font-weight: 400; color: #a7a8b1; }
+
+/* the R starts facing left (mirrored) and turns around its middle to face right, like a normal R */
+.li-r { display: inline-block; transform-origin: 50% 55%; }
+/* the TM is just there, from the first moment to the last */
+.li-reg { font-size: 0.24em; font-weight: 600; letter-spacing: 0.02em; margin-left: -0.45em; vertical-align: 2.2em; line-height: 1; }
+
+/* until the picture is ready: only the dark base is drawn (the same dark as the window, so nothing flashes) */
+#launchIntro:not(.go) .li-img,
+#launchIntro:not(.go) .li-word { opacity: 0; }
+#launchIntro:not(.go) .li-r { transform: translateX(var(--li-shift, -0.14em)) rotateY(180deg); }
+
+/* the animations only run once .go is on */
+#launchIntro.go .li-img {
+  animation:
+    li-img-in 0.45s ease-out both,
+    li-img-away 0.8s cubic-bezier(0.45, 0, 0.25, 1) 2s forwards;
+}
+#launchIntro.go .li-word { animation: li-word-away 0.7s cubic-bezier(0.45, 0, 0.25, 1) 2.05s forwards; }
+#launchIntro.go .li-back { animation: li-back-away 0.6s ease-in-out 2.2s forwards; }
+#launchIntro.go .li-r { animation: li-flip 0.7s cubic-bezier(0.6, 0, 0.2, 1) 0.6s both; }
+
+@keyframes li-flip { from { transform: translateX(var(--li-shift, -0.14em)) rotateY(180deg); } to { transform: translateX(0) rotateY(0deg); } }
+@keyframes li-img-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes li-img-away { from { opacity: 1; transform: translateY(0) scale(1.2); } to { opacity: 0; transform: translateY(18px) scale(1.2); } }
+@keyframes li-word-away { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-14px); } }
+@keyframes li-back-away { from { opacity: 1; } to { opacity: 0; } }
+
+/* skipped with a click or a key: the same reveal, just quick */
+#launchIntro.go.leaving .li-img { animation: li-img-away 0.25s ease forwards; }
+#launchIntro.go.leaving .li-word { animation: li-word-away 0.25s ease forwards; }
+#launchIntro.go.leaving .li-back { animation: li-back-away 0.25s ease forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  #launchIntro.go .li-r { animation-duration: 0.01s; animation-delay: 0s; }
+}

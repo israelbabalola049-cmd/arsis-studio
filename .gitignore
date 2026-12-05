@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.exe
+*.dll
+*.node
+*.bat
+*.ps1
+*.lnk
+*.log
+.env
+1796505849187_Ominous_Bald_Silhouette_on_Textured_Paper.png

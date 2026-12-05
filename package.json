@@ -1,0 +1,45 @@
+{
+  "name": "arsis-studio",
+  "version": "0.1.0",
+  "description": "Arsis Studio - a simple video editor with proper effects",
+  "author": "Israel Babalola",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "setup:vision": "node scripts/setup-vision.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@mediapipe/tasks-vision": "^1.2.3"
+  },
+  "devDependencies": {
+    "electron": "^45.2.1",
+    "electron-builder": "^26.0.0",
+    "ffmpeg-static": "^5.3.0"
+  },
+  "build": {
+    "appId": "com.latewinner.arsisstudio",
+    "productName": "Arsis Studio",
+    "artifactName": "Arsis-Studio-Setup-${version}.${ext}",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "**/*",
+      "!dist/**/*",
+      "!.github/**/*",
+      "!scripts/**/*",
+      "!*.lnk",
+      "!*.md",
+      "!*.bat",
+      "!*.ps1",
+      "!*Ominous_Bald_Silhouette*"
+    ],
+    "asarUnpack": ["node_modules/@ffmpeg-installer/**"],
+    "win": { "target": "nsis", "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Arsis Studio"
+    }
+  }
+}

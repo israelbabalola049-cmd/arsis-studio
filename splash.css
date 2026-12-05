@@ -1,0 +1,104 @@
+/* ================= launch intro window: ARSIS STUDIO over a dark picture, the R flips to face left, then everything fades away as a reveal =================
+   This window is see-through, so when the layers fade the app window underneath shows through.
+     0.0 s   picture and words appear (main.js says "start")
+     0.6 s   the R flips (0.7 s)
+     then    it holds until the app has drawn its first picture (at least 2 s in total), and main.js says "leave":
+     +0.0 s  the picture fades down
+     +0.05 s the words fade up
+     +0.2 s  the dark base fades and the app shows through, all done 0.8 s after "leave"                                     */
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { user-select: none; cursor: default; }
+
+#launchIntro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 900px;
+}
+
+/* layer 1: the dark base */
+.li-back {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #15151a 0%, #08080a 70%);
+  will-change: opacity;
+}
+
+/* layer 2: the picture, under a very dark filter and a vignette. Scaled up a little from the bottom,
+   so the eyes sit above the words instead of behind them. */
+.li-img {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 50% 100%;
+  transform: scale(1.2);
+  will-change: opacity, transform;
+}
+.li-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  -webkit-user-drag: none;
+}
+.li-img::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(8, 8, 10, 0) 25%, rgba(8, 8, 10, 0.92) 100%),
+    linear-gradient(rgba(8, 8, 10, 0.84), rgba(8, 8, 10, 0.84));
+}
+
+/* layer 3: the words */
+.li-word {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.32em;
+  font-family: 'Outfit', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(34px, 7vw, 88px);
+  letter-spacing: 0.16em;
+  color: #f1f1f4;
+  white-space: nowrap;
+  will-change: opacity, transform;
+}
+.li-arsis { position: relative; font-weight: 700; }
+.li-studio { font-weight: 400; color: #a7a8b1; }
+
+/* the R starts facing left (mirrored) and turns around its middle to face right, like a normal R */
+.li-r { display: inline-block; transform-origin: 50% 55%; transform: translateX(var(--li-shift, -0.14em)) rotateY(180deg); }
+/* the TM is just there, from the first moment to the last */
+.li-reg { font-size: 0.24em; font-weight: 600; letter-spacing: 0.02em; margin-left: -0.45em; vertical-align: 2.2em; line-height: 1; }
+
+/* before "start": the window is still empty dark */
+body:not(.go) .li-img,
+body:not(.go) .li-word { opacity: 0; }
+
+/* after "start" */
+body.go .li-img { animation: li-img-in 0.45s ease-out both; }
+body.go .li-r { animation: li-flip 0.7s cubic-bezier(0.6, 0, 0.2, 1) 0.6s both; }
+
+/* after "leave" */
+body.leave .li-img { animation: li-img-away 0.8s cubic-bezier(0.45, 0, 0.25, 1) forwards; }
+body.leave .li-word { animation: li-word-away 0.7s cubic-bezier(0.45, 0, 0.25, 1) 0.05s forwards; }
+body.leave .li-back { animation: li-back-away 0.6s ease-in-out 0.2s forwards; }
+
+/* skipped with a click or a key: the same reveal, just quick */
+body.leave-quick .li-img { animation: li-img-away 0.25s ease forwards; }
+body.leave-quick .li-word { animation: li-word-away 0.25s ease forwards; }
+body.leave-quick .li-back { animation: li-back-away 0.25s ease forwards; }
+
+@keyframes li-flip { from { transform: translateX(var(--li-shift, -0.14em)) rotateY(180deg); } to { transform: translateX(0) rotateY(0deg); } }
+@keyframes li-img-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes li-img-away { from { opacity: 1; transform: translateY(0) scale(1.2); } to { opacity: 0; transform: translateY(18px) scale(1.2); } }
+@keyframes li-word-away { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-14px); } }
+@keyframes li-back-away { from { opacity: 1; } to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  body.go .li-r { animation-duration: 0.01s; animation-delay: 0s; }
+}

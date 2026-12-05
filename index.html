@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; media-src 'self' blob:; img-src 'self' data: blob:; style-src 'self'; script-src 'self' arsis-vendor: 'wasm-unsafe-eval'; connect-src 'self' arsis-vendor:; worker-src 'self' blob:">
+  <title>Arsis Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+
+  <!-- the top row: its own row across the whole window, so opening, closing or resizing a panel never moves it.
+       Left: the tab bar (Effects, Filters...) is drawn here by style.css. Middle: file name, zoom, undo, add, export. Right: Canvas, with Windows' window buttons over the corner -->
+  <div id="topRow" class="toprow">
+    <header class="center-head">
+            <div id="fileName" class="file-name">No video loaded</div>
+            <div class="head-mid">
+              <select id="zoomSel" class="zoom-sel" title="Zoom the picture in the player. When it is bigger than the player, scroll or hold the middle mouse button and drag to move around" aria-label="Zoom the picture">
+                <option value="fit">Fit</option>
+                <option value="1">100%</option>
+                <option value="0.75">75%</option>
+                <option value="0.5">50%</option>
+              </select>
+              <span class="head-divider" aria-hidden="true"></span>
+              <button id="undoBtn" class="btn btn-ghost btn-icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+              <span>Undo</span>
+              </button>
+              <button id="redoBtn" class="btn btn-ghost btn-icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+              <span>Redo</span>
+              </button>
+            </div>
+            <div class="head-right">
+              <button id="openBtn" class="btn btn-secondary btn-icon" title="Add videos" aria-label="Add videos">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span>Add videos</span>
+              </button>
+              <button id="exportBtn" class="btn btn-primary" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+              <span>Export</span>
+              </button>
+            </div>
+          </header>
+    <div class="ratio-wrap" title="The shape of the final video">
+        <label for="ratio">Canvas</label>
+        <select id="ratio"></select>
+      </div>
+  </div>
+
+  <!-- ============ three columns: left (what you add), centre (player + timeline), right (project + settings) ============ -->
+  <div class="workspace" id="workspace">
+    <div id="resizeLeft" class="resizer resizer-left" role="separator" aria-orientation="vertical" title="Drag to change the width (double-click to reset)"></div>
+    <div id="resizeRight" class="resizer resizer-right" role="separator" aria-orientation="vertical" title="Drag to change the width (double-click to reset)"></div>
+
+    <!-- the handles that fold the panels away: they slide out from the edge of a panel while the mouse is on it. The two strips are only active while a panel is shut, so the handle can be found again -->
+    <div class="edge-hot edge-left"></div>
+    <div class="edge-hot edge-right"></div>
+    <button id="toggleLeft" class="panel-toggle on" title="Click to hide or show the left panel, drag to change its width (Ctrl+B)" aria-label="Hide or show the left panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button id="toggleRight" class="panel-toggle on" title="Click to hide or show the right panel, drag to change its width (Ctrl+Shift+B)" aria-label="Hide or show the right panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+
+    <!-- LEFT: everything you can add to the video -->
+    <aside class="side side-left">
+      <section class="panel-block library tabbed">
+        <div class="tabs">
+          <button class="tab active" data-tab="effect" title="Effects and slow motion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/></svg><span>Effects</span></button>
+          <button class="tab" data-tab="filter" title="Filters"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg><span>Filters</span></button>
+          <button class="tab" data-tab="transition" title="Transitions between clips"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="11" rx="2"/><rect x="10" y="8" width="11" height="11" rx="2"/></svg><span>Transitions</span></button>
+          <button class="tab" data-tab="text" title="Text and captions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6"/></svg><span>Text</span></button>
+        </div>
+        <div id="libraryBody" class="lib-list"></div>
+      </section>
+    </aside>
+
+    <!-- CENTRE: the player on top, the timeline underneath, full height -->
+    <section id="centerCol" class="center">
+      <div class="player-wrap">
+        <div class="stage-wrap">
+          <canvas id="stage" width="1280" height="720"></canvas>
+          <div id="perf" class="perf" hidden></div>
+          <div id="empty" class="empty">
+            <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5z"/></svg>
+            <p class="empty-title">Drop your videos here</p>
+            <p class="empty-sub">or click Add videos</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="splitter" class="splitter" role="separator" aria-orientation="horizontal"
+           title="Drag to make the player taller or shorter (double-click to reset)">
+        <span class="grip"></span>
+      </div>
+
+      <div class="timeline-wrap">
+        <div class="transport">
+          <button id="playBtn" class="btn btn-secondary" title="Play / pause (Space)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg>
+            <span>Play</span>
+          </button>
+          <button id="splitBtn" class="btn btn-secondary" title="Cut the clip in two at the white line (S)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 18"/><path d="M8.5 16.5 20 6"/></svg>
+            <span>Split</span>
+          </button>
+          <button id="deleteBtn" class="btn btn-secondary" title="Remove what is selected (Delete)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>
+            <span>Delete</span>
+          </button>
+
+          <!-- preview volume: only changes what YOU hear while editing, not the exported video -->
+          <div class="vol" id="vol" title="Preview volume (your exported video keeps each clip's own volume)">
+            <button id="muteBtn" class="btn btn-secondary btn-vol" aria-label="Mute or unmute the preview">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="volWaves" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path id="volSlash" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <input id="volSlider" type="range" min="0" max="1" step="0.01" value="1" aria-label="Preview volume">
+          </div>
+
+
+          <div class="spacer"></div>
+
+          <label for="zoom" class="zoom-label">Zoom</label>
+          <input id="zoom" type="range" min="0.5" max="6" step="0.1" value="1">
+          <div class="timecode">
+            <span id="timeNow" class="time">0:00.0</span>
+            <span class="time-sep">/</span>
+            <span id="timeTotal" class="time">0:00.0</span>
+          </div>
+        </div>
+
+        <div id="tracksWrap" class="tl-scroll">
+          <div id="tracks" class="tracks">
+            <div id="rowMarks" class="row row-marks" data-label="Markers"></div>
+            <div id="rowVideo" class="row row-video" data-label="Video"></div>
+            <div id="rowFx" class="row row-fx" data-label="Effects and filters"></div>
+            <div id="rowSfx" class="row row-sfx" data-label="Audio filters"></div>
+            <div id="rowSounds" class="row row-sounds" data-label="Sound effects"></div>
+            <div id="rowText" class="row row-text" data-label="Text"></div>
+            <div id="rowLayers" class="row row-layers" data-label="Overlays and backgrounds"></div>
+            <div id="rowAudio" class="row row-audio" data-label="Audio"></div>
+            <div id="markLines" class="mk-lines"></div>
+            <div id="snapGuide" class="snap-guide" hidden></div>
+            <div id="playhead" class="playhead"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: the main buttons, your videos, then settings / overlay / audio -->
+    <aside class="side side-right">
+      <div class="side-actions">
+        <div class="act-row">
+        </div>
+        <input id="fileInput" type="file" accept="video/*" multiple hidden>
+        <input id="audioInput" type="file" accept="audio/*" hidden>
+        <input id="layerInput" type="file" accept="image/*,video/*" hidden>
+        <input id="srtInput" type="file" accept=".srt,.vtt,text/plain" hidden>
+        <input id="soundInput" type="file" accept="audio/*" hidden>
+      </div>
+
+      <section id="mediaBar" class="panel-block media-bar">
+        <div class="media-head">
+          <button id="mediaToggle" class="media-toggle" title="Show or hide your videos">
+            <span class="chev">&#9662;</span><span class="media-title">Media</span>
+          </button>
+          <span id="mediaCount" class="media-count">no videos yet</span>
+        </div>
+        <div id="mediaStrip" class="media-strip"></div>
+      </section>
+
+      <!-- settings of the selected thing, plus overlay / audio -->
+      <section id="leftPanel" class="panel-block tabbed" data-view="settings">
+        <div class="tabs">
+          <button class="tab active" data-tab="settings" title="Settings of what is selected"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Settings</span></button>
+          <button class="tab" data-tab="overlay" title="Pictures, videos and backgrounds"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="14" height="11" rx="2"/><rect x="9" y="9" width="12" height="11" rx="2"/></svg><span>Overlay</span></button>
+          <button class="tab" data-tab="audio" title="Music and sound effects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg><span>Audio</span></button>
+        </div>
+        <div id="inspector" class="inspector"></div>
+        <div id="leftBody" class="lib-list"></div>
+      </section>
+    </aside>
+
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- export settings: quality, size, frame rate -->
+  <div id="exportDialog" class="overlay" hidden>
+    <div class="overlay-card export-card" role="dialog" aria-labelledby="expTitle">
+      <div id="expTitle" class="overlay-title">Export video</div>
+
+      <div class="exp-group">
+        <div class="exp-label">Quality</div>
+        <div id="expQuality" class="seg">
+          <button class="seg-btn" data-v="small"><b>Small file</b><span>Easy to send</span></button>
+          <button class="seg-btn" data-v="balanced"><b>Balanced</b><span>Recommended</span></button>
+          <button class="seg-btn" data-v="high"><b>High quality</b><span>Biggest file</span></button>
+        </div>
+      </div>
+
+      <div class="exp-group">
+        <div class="exp-label">Size</div>
+        <div id="expSize" class="seg">
+          <button class="seg-btn" data-v="1280"><b>720p</b><span>Fast</span></button>
+          <button class="seg-btn" data-v="1920"><b>1080p</b><span>Full HD</span></button>
+          <button class="seg-btn" data-v="2560"><b>1440p</b><span>Slower</span></button>
+        </div>
+      </div>
+
+      <div class="exp-group">
+        <div class="exp-label">Frame rate</div>
+        <div id="expFps" class="seg">
+          <button class="seg-btn" data-v="24"><b>24</b><span>Film</span></button>
+          <button class="seg-btn" data-v="30"><b>30</b><span>Standard</span></button>
+          <button class="seg-btn" data-v="60"><b>60</b><span>Smooth, 2x slower</span></button>
+        </div>
+      </div>
+
+      <p id="expInfo" class="exp-info"></p>
+      <div class="overlay-actions">
+        <button id="expCancel" class="btn btn-secondary">Cancel</button>
+        <button id="expGo" class="btn btn-primary">Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- tracking: finding the person in a video -->
+  <div id="trackDialog" class="overlay" hidden>
+    <div class="overlay-card" role="dialog" aria-labelledby="trackTitle">
+      <div id="trackTitle" class="overlay-title">Finding people</div>
+      <progress id="trackBar" max="100" value="0"></progress>
+      <p id="trackMsg" class="overlay-msg"></p>
+      <div class="overlay-actions">
+        <button id="trackCancel" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- intro templates: asks for the words -->
+  <div id="introDialog" class="overlay" hidden>
+    <div class="overlay-card intro-card" role="dialog" aria-labelledby="introHead">
+      <div id="introHead" class="overlay-title">Intro</div>
+      <p id="introBlurb" class="exp-info"></p>
+      <label class="field">
+        <span>Title</span>
+        <input id="introTitleInput" type="text" maxlength="80" autocomplete="off">
+      </label>
+      <label id="introSubRow" class="field">
+        <span>Line under it (optional)</span>
+        <input id="introSubInput" type="text" maxlength="60" autocomplete="off">
+      </label>
+      <label id="introColorRow" class="field">
+        <span>Card colour</span>
+        <input id="introColor" type="color" value="#e11d2e">
+      </label>
+      <div class="overlay-actions">
+        <button id="introCancel" class="btn btn-secondary">Cancel</button>
+        <button id="introGo" class="btn btn-primary">Add to timeline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- export popup -->
+  <div id="overlay" class="overlay" hidden>
+    <div class="overlay-card">
+      <div id="overlayTitle" class="overlay-title">Exporting</div>
+      <progress id="exportBar" max="100" value="0"></progress>
+      <p id="overlayMsg" class="overlay-msg"></p>
+      <div class="overlay-actions">
+        <button id="cancelBtn" class="btn btn-secondary">Cancel</button>
+        <button id="showBtn" class="btn btn-primary" hidden>Show in folder</button>
+        <button id="closeBtn" class="btn btn-secondary" hidden>Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- hidden: the two video players. One plays the current clip, the other warms up the next clip
+       so two clips can be on screen at once during a transition. -->
+  <video id="video" playsinline hidden></video>
+  <video id="video2" playsinline hidden></video>
+
+  <script src="effects.js"></script>
+  <script src="audio.js"></script>
+  <script src="sfx.js"></script>
+  <script src="beats.js"></script>
+  <script src="vision.js"></script>
+  <script src="tracking.js"></script>
+  <script src="stickers.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
