@@ -9,9 +9,18 @@ on:
 permissions:
   contents: write
 
+env:
+  # the official FFmpeg "essentials" build (Gyan), pinned to one version and one fingerprint (SHA-256 of the zip).
+  # To move to a newer FFmpeg later: change both lines together.
+  FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip
+  FFMPEG_ZIP_SHA256: b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd
+
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
 
@@ -22,7 +31,59 @@ jobs:
 
       - run: npm ci
 
+      # npm ci brings its own ffmpeg.exe, the one Windows Defender flags. This step puts the checked one over it.
+      - name: Put the checked FFmpeg in place
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile $zip
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $env:FFMPEG_ZIP_SHA256) { throw "The FFmpeg download does not match the pinned fingerprint. Expected $($env:FFMPEG_ZIP_SHA256) but got $got" }
+          $dir = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          Expand-Archive $zip -DestinationPath $dir -Force
+          $exe = Get-ChildItem $dir -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $exe) { throw 'ffmpeg.exe was not found in the download' }
+          $dest = 'node_modules\@ffmpeg-installer\win32-x64\ffmpeg.exe'
+          if (-not (Test-Path (Split-Path $dest))) { throw 'The @ffmpeg-installer folder is missing' }
+          Copy-Item $exe.FullName $dest -Force
+          $h = (Get-FileHash $dest -Algorithm SHA256).Hash.ToLower()
+          "FFMPEG_EXE_SHA256=$h" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "ffmpeg.exe in place, SHA-256 $h"
+
+      # Make sure this FFmpeg can do what the app asks of it before the installer is made.
+      - name: Test the FFmpeg
+        run: |
+          $ff = 'node_modules\@ffmpeg-installer\win32-x64\ffmpeg.exe'
+          & $ff -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw 'ffmpeg.exe does not start' }
+          $enc = & $ff -hide_banner -encoders 2>&1 | Out-String
+          foreach ($e in @('libx264', 'aac')) {
+            if ($enc -notmatch "\s$e\s") { throw "This FFmpeg has no encoder: $e" }
+          }
+          $flt = & $ff -hide_banner -filters 2>&1 | Out-String
+          $need = @('acompressor','acrusher','adelay','aecho','aeval','afade','aformat','aloop','anullsrc','apad','aphaser','aresample','areverse','asetpts','asetrate','asplit','atempo','atrim','bandpass','bass','chorus','fade','flanger','haas','highpass','highshelf','loop','loudnorm','lowpass','lowshelf','tremolo','treble','vflip','vibrato','volume')
+          foreach ($f in $need) {
+            if ($flt -notmatch "(?m)^\s*\S+\s+$f\s") { throw "This FFmpeg has no filter: $f" }
+          }
+          $out = Join-Path $env:RUNNER_TEMP 'smoke.mp4'
+          & $ff -y -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=320x240:rate=30' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 2 `
+            -vf 'vflip,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic,format=yuv420p' `
+            -af 'aecho=0.8:0.88:60:0.4,acrusher=bits=8:mix=0.5,haas' `
+            -c:v libx264 -preset veryfast -crf 21 -c:a aac $out
+          if ($LASTEXITCODE -ne 0) { throw 'The test export failed' }
+          if (-not (Test-Path $out) -or (Get-Item $out).Length -lt 1000) { throw 'The test export is empty' }
+          Write-Host 'FFmpeg test passed'
+
       - run: npm run dist
+
+      # The ffmpeg.exe that goes into the installer must be exactly the checked one.
+      - name: Check the FFmpeg inside the installer
+        run: |
+          $packed = 'dist\win-unpacked\resources\app.asar.unpacked\node_modules\@ffmpeg-installer\win32-x64\ffmpeg.exe'
+          if (-not (Test-Path $packed)) { throw "ffmpeg.exe is missing from the packed app: $packed" }
+          $h = (Get-FileHash $packed -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne $env:FFMPEG_EXE_SHA256) { throw "The packed ffmpeg.exe ($h) is not the checked one ($($env:FFMPEG_EXE_SHA256))" }
+          & $packed -version | Select-Object -First 1
+          Write-Host 'The installer carries the checked FFmpeg'
 
       - uses: actions/upload-artifact@v4
         with:

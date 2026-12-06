@@ -539,12 +539,13 @@ async function startExport(event, opts) {
           atempoChain(c.speed).forEach((t) => f.push(t));
         }
         // the glued pieces are made exactly as long as the picture (a short silence at the end, or a tiny trim)
-        if (head) f.unshift(`apad=whole_dur=${n3(c.total)}`, `atrim=end=${n3(c.total)}`, 'asetpts=PTS-STARTPTS');
+        // (plain apad + atrim, not apad=whole_dur: the FFmpeg that is packed with the app is too old to know whole_dur)
+        if (head) f.unshift('apad', `atrim=end=${n3(c.total)}`, 'asetpts=PTS-STARTPTS');
         voiceFilters(c).forEach((t) => f.push(t));
         if (isNum(c.pitch) && Math.abs(c.pitch) > 0.01) {
           // pitch changes the length by a few milliseconds: make the sound exactly as long as the picture, so many clips never drift
           const exact = head ? c.total : Math.max(0.05, (c.end - c.start) / c.speed);
-          f.push(`apad=whole_dur=${n3(exact)}`, `atrim=end=${n3(exact)}`, 'asetpts=PTS-STARTPTS');
+          f.push('apad', `atrim=end=${n3(exact)}`, 'asetpts=PTS-STARTPTS');
         }
         if (AUDIO_FX[c.afx]) f.push(AUDIO_FX[c.afx]);
         f.push(`volume=${n3(c.volume)}`);
