@@ -53,8 +53,9 @@ jobs:
       - name: Test the FFmpeg
         run: |
           $ff = 'node_modules\@ffmpeg-installer\win32-x64\ffmpeg.exe'
-          & $ff -version | Select-Object -First 1
+          $ver = & $ff -version
           if ($LASTEXITCODE -ne 0) { throw 'ffmpeg.exe does not start' }
+          Write-Host ($ver | Select-Object -First 1)
           $enc = & $ff -hide_banner -encoders 2>&1 | Out-String
           foreach ($e in @('libx264', 'aac')) {
             if ($enc -notmatch "\s$e\s") { throw "This FFmpeg has no encoder: $e" }
@@ -82,7 +83,9 @@ jobs:
           if (-not (Test-Path $packed)) { throw "ffmpeg.exe is missing from the packed app: $packed" }
           $h = (Get-FileHash $packed -Algorithm SHA256).Hash.ToLower()
           if ($h -ne $env:FFMPEG_EXE_SHA256) { throw "The packed ffmpeg.exe ($h) is not the checked one ($($env:FFMPEG_EXE_SHA256))" }
-          & $packed -version | Select-Object -First 1
+          $ver = & $packed -version
+          if ($LASTEXITCODE -ne 0) { throw 'The packed ffmpeg.exe does not start' }
+          Write-Host ($ver | Select-Object -First 1)
           Write-Host 'The installer carries the checked FFmpeg'
 
       - uses: actions/upload-artifact@v4
